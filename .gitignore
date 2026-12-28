@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# SQLite local runtime data (deployed server generates fresh live DB on startup)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
+.env

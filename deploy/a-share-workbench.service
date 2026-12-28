@@ -1,0 +1,15 @@
+[Unit]
+Description=A-Share Trend Workbench v0.9.5 (FastAPI + Uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/a-share-workbench-v09
+Environment=TZ=Asia/Shanghai
+ExecStart=/opt/a-share-workbench-v09/.venv/bin/uvicorn backend.api_server:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

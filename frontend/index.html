@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A股中线趋势决策工作台 v0.9.5</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/echarts.min.js"></script>
+</head>
+<body>
+  <!-- 顶部磨砂固定导航条 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+              <polyline points="16 7 22 7 22 13"></polyline>
+            </svg>
+          </div>
+          <span class="brand-title">A股趋势决策工作台</span>
+          <span class="brand-ver">v0.9.5</span>
+        </div>
+        <nav class="main-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="decision" role="tab" aria-selected="true" title="快捷键 1">
+            今日决策
+          </button>
+          <button class="tab-btn" data-tab="lab" role="tab" aria-selected="false" title="快捷键 2">
+            策略体检室
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-center">
+        <div class="regime-wrapper">
+          <button id="regime-banner" class="regime-banner light-yellow clickable-banner" type="button" title="点击展开大盘双指数MA20偏离、两市成交额与近20日灯色历史">
+            <span class="regime-text">正在加载市场定调...</span>
+            <span class="chevron">▾</span>
+          </button>
+          <div id="regime-popover" class="popover-card regime-popover hidden"></div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="offline-badge" class="offline-badge hidden">离线兜底</span>
+        <div class="debug-light-group" title="模拟切换大盘仓位灯预览进攻/震荡/防守三种风控界面">
+          <span class="debug-label">灯色</span>
+          <button class="light-switch-btn" data-light="green">绿</button>
+          <button class="light-switch-btn" data-light="yellow">黄</button>
+          <button class="light-switch-btn" data-light="red">红</button>
+          <button class="light-switch-btn active" data-light="real">实盘</button>
+        </div>
+        <div class="health-wrapper">
+          <button id="health-capsule" class="health-capsule" type="button" aria-expanded="false">
+            <span class="health-dot ok"></span>
+            <span id="health-capsule-text">数据源</span>
+            <span class="chevron">▾</span>
+          </button>
+          <div id="health-popover" class="popover-card health-popover hidden"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区域 -->
+  <main class="container">
+    <!-- 精致实盘行情数据流条 -->
+    <div id="live-ticker-bar" class="live-ticker-bar">
+      <div class="ticker-left">
+        <span id="live-status-pill" class="live-pill">
+          <span class="pulse-dot"></span>
+          <span id="live-status-text">连接实盘行情...</span>
+        </span>
+        <span id="session-badge" class="session-badge">--</span>
+        <div id="ticker-indices" class="ticker-indices num">沪深300 -- · 中证1000 --</div>
+        <span id="ticker-quote-time" class="ticker-time num">更新 --</span>
+      </div>
+      <div class="ticker-right">
+        <label class="auto-refresh-toggle" id="auto-rt-label" title="交易时段每 30 秒局部无闪屏刷新最新价，休市自动暂停">
+          <input type="checkbox" id="chk-auto-rt" checked />
+          <span id="auto-rt-text">盘中30s刷新</span>
+        </label>
+        <button id="btn-refresh-rt" class="btn btn-ghost btn-sm" type="button" title="快捷键 R">
+          <span class="btn-icon">⟳</span> 刷新实时价
+        </button>
+        <button id="btn-sync-real" class="btn btn-soft btn-sm" type="button" title="断点增量补齐所有缺失交易日的实盘前复权日线">
+          <span class="btn-icon">⬇</span> 同步盘后日线
+        </button>
+      </div>
+    </div>
+
+    <!-- 视图 1：今日决策 -->
+    <section id="view-decision" class="view-section active">
+      <div id="red-defense-banner" class="defense-banner hidden">
+        <div class="defense-icon" aria-hidden="true">🛡️</div>
+        <div class="defense-content">
+          <div class="defense-title">防守市休战保护已激活 · 建议总仓位 0%</div>
+          <div class="defense-desc">沪深300与中证1000双双跌破 MA20，系统已自动暂停新信号开仓。下方最近一期焦点股保留清晰复盘视角并锁定建仓按钮，请优先处理右侧风控警报。</div>
+        </div>
+      </div>
+
+      <div class="decision-grid">
+        <!-- 左区 (68%): 今日焦点股 Top 5 -->
+        <div class="decision-left">
+          <div class="section-header">
+            <div class="section-title-group">
+              <h2>今日焦点股 <span class="badge-count" id="focus-count-badge">Top 5</span></h2>
+              <span class="section-sub" id="decision-meta-sub">数据日期：--</span>
+            </div>
+            <div class="section-actions">
+              <button id="btn-add-watchlist" class="btn btn-ghost btn-sm" type="button">+ 扩展监控股</button>
+              <button id="btn-view-all-s" class="btn btn-outline btn-sm" type="button">
+                全量 S 档 (<span id="all-s-count">0</span>)
+              </button>
+            </div>
+          </div>
+          <div id="focus-cards-container" class="focus-cards-grid">
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+          </div>
+        </div>
+
+        <!-- 右区 (32%): 风控警报 + 分段式双持仓管理 -->
+        <aside class="decision-right">
+          <div class="panel alert-panel">
+            <div class="panel-header">
+              <div class="panel-title-wrap">
+                <h3>持仓风控警报</h3>
+                <span class="panel-hint">实时与盘后联动扫描</span>
+              </div>
+              <span id="alert-total-pill" class="pill pill-red">0 条</span>
+            </div>
+
+            <div class="alert-group">
+              <div class="alert-group-title heat">
+                <span>🔥 过热止盈提醒</span>
+                <span class="sub-hint">分批 50% + 移动追踪</span>
+              </div>
+              <div id="take-profit-alerts" class="alert-list"></div>
+            </div>
+
+            <div class="alert-group">
+              <div class="alert-group-title stop">
+                <span>⚠️ 破位止损提醒</span>
+                <span class="sub-hint">硬止损 / 连破 MA20</span>
+              </div>
+              <div id="stop-loss-alerts" class="alert-list"></div>
+            </div>
+          </div>
+
+          <!-- 右侧分段持仓卡片：我的实盘持仓 / 策略客观持仓 -->
+          <div class="panel holdings-tabs-panel">
+            <div class="panel-header holdings-tab-header">
+              <div class="seg-tabs" role="tablist">
+                <button class="seg-btn active" data-holding-tab="personal" type="button">
+                  我的持仓 <span class="seg-count" id="personal-count">0</span>
+                </button>
+                <button class="seg-btn" data-holding-tab="strategy" type="button">
+                  策略客观持仓 <span class="seg-count" id="holdings-count">0</span>
+                </button>
+              </div>
+              <button id="btn-add-position" class="btn btn-primary btn-xs" type="button">+ 录入</button>
+            </div>
+
+            <div id="pane-personal-holdings" class="holding-pane active">
+              <div id="personal-summary-strip" class="personal-summary-strip hidden"></div>
+              <div id="personal-positions-body" class="holdings-body"></div>
+            </div>
+
+            <div id="pane-strategy-holdings" class="holding-pane">
+              <div class="pane-tip">以下为策略自动 T+1 模拟入场的客观跟踪仓位，与个人持仓互不干扰</div>
+              <div id="active-holdings-body" class="holdings-body"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 视图 2：策略体检室 -->
+    <section id="view-lab" class="view-section">
+      <!-- 顶部 4 张仪表盘 KPI 卡 -->
+      <div id="lab-kpi-grid" class="kpi-grid"></div>
+
+      <!-- 主策略 vs 影子策略赛马区 -->
+      <div class="lab-racing-grid">
+        <div class="panel chart-panel">
+          <div class="panel-header wrap">
+            <div>
+              <h3>主策略 vs 影子策略 赛马收益曲线</h3>
+              <p class="panel-desc">近 45 个交易日累计净收益对比（已扣双边 0.18% 交易摩擦，基准：沪深300）</p>
+            </div>
+            <div class="section-actions">
+              <button id="btn-shadow-from-diag" class="btn btn-soft btn-sm" type="button">⚡ 按归因建议生成影子</button>
+              <button id="btn-shadow-custom" class="btn btn-primary btn-sm" type="button">+ 自定义影子策略</button>
+            </div>
+          </div>
+          <div id="equity-chart" class="echarts-box"></div>
+        </div>
+
+        <div class="panel compare-panel">
+          <div class="panel-header">
+            <h3>赛马核心指标对比</h3>
+          </div>
+          <div id="racing-compare-body"></div>
+        </div>
+      </div>
+
+      <!-- 自动归因诊断卡 -->
+      <div id="diagnosis-card" class="panel diagnosis-panel"></div>
+
+      <!-- 全周期跟踪台账明细表 -->
+      <div class="panel ledger-panel">
+        <div class="panel-header wrap">
+          <div>
+            <h3>策略客观跟踪台账明细</h3>
+            <p class="panel-desc">点击任意标的可查看增强 K 线与成交量；点击数值列头可升降序排列</p>
+          </div>
+          <div class="ledger-toolbar">
+            <div class="search-box">
+              <span class="search-icon">⌕</span>
+              <input id="ledger-search-input" type="search" placeholder="搜名称或代码..." autocomplete="off" />
+            </div>
+            <div id="ledger-filter-tabs" class="filter-pills">
+              <button class="filter-pill active" data-status="all">全部</button>
+              <button class="filter-pill" data-status="holding">持仓中</button>
+              <button class="filter-pill" data-status="take_profit">过热止盈</button>
+              <button class="filter-pill" data-status="stop_loss">破位止损</button>
+              <button class="filter-pill" data-status="expired">到期结算</button>
+            </div>
+            <button id="btn-export-csv" class="btn btn-outline btn-sm" type="button">⬇ 导出 CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="ledger-table">
+            <thead>
+              <tr>
+                <th>标的 (点击看K线)</th>
+                <th class="sortable" data-sort="entryDate">入场日 / 价 <span class="sort-ind"></span></th>
+                <th>现价 / 天数</th>
+                <th class="num sortable" data-sort="currentReturn">净收益率 <span class="sort-ind"></span></th>
+                <th class="num sortable" data-sort="alpha">超额 Alpha <span class="sort-ind"></span></th>
+                <th class="num hide-mobile">MFE / MAE</th>
+                <th class="num hide-mobile">止损后10日反抽</th>
+                <th>状态与退出说明</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 通用弹窗遮罩 -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-title">详情</h3>
+          <p id="modal-subtitle" class="modal-subtitle"></p>
+        </div>
+        <button id="modal-close-btn" class="modal-close" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 全局轻提示 Toast -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
